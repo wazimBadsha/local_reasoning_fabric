@@ -1,0 +1,29 @@
+model_id: google/gemma-4-26B-A4B
+instruction_processor_id: google/gemma-4-26B-A4B-it
+output_dir: artifacts/gemma4-enterprise-sft
+max_length: 4096
+num_train_epochs: 2
+per_device_train_batch_size: 1
+per_device_eval_batch_size: 1
+gradient_accumulation_steps: 16
+learning_rate: 0.0001
+warmup_ratio: 0.05
+weight_decay: 0.001
+lr_scheduler_type: cosine
+logging_steps: 10
+save_strategy: epoch
+eval_strategy: epoch
+save_total_limit: 2
+bf16: true
+fp16: false
+gradient_checkpointing: true
+packing: false
+seed: 42
+lora_r: 16
+lora_alpha: 32
+lora_dropout: 0.05
+
+# Safety gates. The training job is expected to be rejected if these are not met.
+min_train_rows: 1000
+max_validation_loss_ratio: 1.35
+min_schema_pass_rate: 0.99

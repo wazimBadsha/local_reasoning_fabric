@@ -1,0 +1,9 @@
+max_auto_execution_risk: 50
+minimum_auto_confidence: 0.80
+minimum_evidence_score: 0.90
+require_human_review_on_disagreement: true
+require_human_review_on_failed_verification: true
+max_tool_iterations: 20
+max_web_searches_per_task: 12
+max_code_runs_per_task: 20
+allow_network_in_code_sandbox: false

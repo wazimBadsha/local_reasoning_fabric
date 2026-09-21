@@ -1,0 +1,87 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# C extensions
+*.so
+
+# Distribution / packaging
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# Virtual environments
+.venv/
+venv/
+ENV/
+env/
+
+# Environment variables & credentials
+.env
+.env.*
+*.env
+!.env.example
+!config/deployment.env.example
+*.pem
+*.key
+*.cert
+*.crt
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Editor & IDE configs
+.vscode/
+.idea/
+.history/
+*.swp
+*.swo
+*~
+
+# Testing & Type checking
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+nosetests.xml
+coverage.xml
+*.cover
+
+# Data, SQLite databases & local workspaces
+artifacts/
+data/*.sqlite
+*.sqlite
+*.sqlite3
+*.db
+workspace/
+
+# Model weights, adapters & large binary artifacts
+*.gguf
+*.safetensors
+*.bin
+*.pt
+*.pth
+checkpoints/
+
+# Experiment tracking & logs
+wandb/
+tensorboard/
+*.log

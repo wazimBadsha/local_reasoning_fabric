@@ -1,0 +1,36 @@
+[project]
+name = "local-reasoning-fabric"
+version = "0.1.0"
+description = "Local enterprise reasoning, research, coding-agent and Gemma 4 fine-tuning fabric"
+readme = "README.md"
+license = "Apache-2.0"
+requires-python = ">=3.11,<3.13"
+dependencies = [
+  "pydantic>=2.8,<3",
+  "httpx>=0.27,<1",
+  "python-dotenv>=1.0,<2",
+  "tenacity>=9,<10",
+]
+
+[project.optional-dependencies]
+server = ["fastapi>=0.115,<1", "uvicorn[standard]>=0.34,<1"]
+training = [
+  "torch>=2.7",
+  "transformers>=5.10.1",
+  "datasets>=4.3",
+  "accelerate>=1.7",
+  "evaluate>=0.4",
+  "bitsandbytes>=0.47",
+  "trl>=1.8",
+  "peft>=0.19",
+  "protobuf>=5",
+  "sentencepiece>=0.2",
+  "tensorboard>=2.19",
+  "safetensors>=0.5",
+  "huggingface_hub>=0.32",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+addopts = "-q"

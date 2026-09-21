@@ -1,0 +1,12 @@
+models:
+  gemma4_12b:
+    ollama: gemma4:12b
+    huggingface: google/gemma-4-12B
+    processor: google/gemma-4-12B-it
+  gemma4_26b:
+    ollama: gemma4:26b
+    huggingface: google/gemma-4-26B-A4B
+    processor: google/gemma-4-26B-A4B-it
+  qwen38_27b:
+    ollama: qwen3.8:27b
+    huggingface: Qwen/Qwen3.8-27B

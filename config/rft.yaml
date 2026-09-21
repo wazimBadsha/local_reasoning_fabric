@@ -1,0 +1,6 @@
+num_candidates: 6
+min_reward: 0.85
+max_new_training_rows: 10000
+require_verifier_pass: true
+require_human_spot_check: true
+max_reuse_ratio: 0.5
