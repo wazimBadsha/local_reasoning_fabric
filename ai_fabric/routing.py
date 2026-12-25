@@ -11,3 +11,23 @@ def reasoning_budget(risk: float, complexity: float | None = None) -> int:
     if score < 80:
         return 5
     return 10
+
+
+# Backward-compatible imports for callers that route all policy decisions through
+# ai_fabric.routing.
+from ai_fabric.egress import (  # noqa: E402
+    ApprovalHook,
+    AuditEmitter,
+    EgressGate,
+    EgressRequest,
+    EgressResult,
+    FlightRecorderAuditEmitter,
+    GlobalKillSwitch,
+    HMACAllowlist,
+    HMACAllowlistVerifier,
+    MinimumContextPolicy,
+    PrivacyPolicy,
+    RedactionResult,
+    Redactor,
+    RoutingPolicy,
+)
