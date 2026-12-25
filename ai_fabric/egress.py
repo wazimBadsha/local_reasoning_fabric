@@ -96,10 +96,9 @@ class Redactor:
             if count:
                 counts[category] = count
 
-        for index, pattern_text in enumerate(self.privacy.exclusion_patterns):
+        for index, pattern in enumerate(self._exclusions):
             # Privacy exclusion patterns remove matching text from outbound payloads.
             # Scope patterns are handled above; here patterns also act as data redactors.
-            pattern = re.compile(pattern_text)
             result, count = pattern.subn("[REDACTED]", result)
             if count:
                 counts[f"privacy_exclusion_{index}"] = count
@@ -467,12 +466,12 @@ class EgressGate:
             return EgressResult(False, "blocked", "kill_switch_active", approval="blocked", event=event)
 
         if not request.provider or not request.endpoint:
-            event = self._event(request, "egress.allowlist_check", {"allowed": False, "reason": "missing_destination"})
-            self._event(request, "egress.blocked", {"reason": "missing_destination"})
+            self._event(request, "egress.allowlist_check", {"allowed": False, "reason": "missing_destination"})
+            event = self._event(request, "egress.blocked", {"reason": "missing_destination"})
             return EgressResult(False, "blocked", "missing_destination", approval="blocked", event=event)
 
         allowlisted = self.allowlist.verify(request.provider, request.endpoint)
-        allowlist_event = self._event(
+        self._event(
             request,
             "egress.allowlist_check",
             {"allowed": allowlisted, "provider": request.provider, "endpoint": request.endpoint},
@@ -504,10 +503,11 @@ class EgressGate:
         )
 
         approval = "not_required"
-        if request.requires_human_approval or not allowlist_event["payload"].get("allowed", False):
+        if request.requires_human_approval:
             if self.approval_hook is None:
                 approval = "denied_no_hook"
-                event = self._event(request, "egress.approval", {"outcome": approval})
+                self._event(request, "egress.approval", {"outcome": approval})
+                event = self._event(request, "egress.blocked", {"reason": "approval_required"})
                 return EgressResult(False, "blocked", "approval_required", redacted_payload, redaction_counts, approval, event)
             try:
                 approved = bool(self.approval_hook({

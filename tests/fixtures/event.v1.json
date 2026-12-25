@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://wazimbadsha.github.io/aibpe/schemas/event.v1.json",
+  "title": "AIBPE Event v1",
+  "type": "object",
+  "required": ["run_id", "sequence", "event_type", "payload", "producer", "event_id", "timestamp_ns", "schema_version", "content_hash"],
+  "properties": {
+    "run_id": {"type": "string"},
+    "sequence": {"type": "integer", "minimum": 0},
+    "event_type": {
+      "type": "string",
+      "enum": [
+        "run.started",
+        "prompt.resolved",
+        "context.retrieved",
+        "memory.read",
+        "model.requested",
+        "model.response",
+        "tool.requested",
+        "tool.response",
+        "policy.decision",
+        "model.final",
+        "run.completed",
+        "egress.requested",
+        "egress.redacted",
+        "egress.approved",
+        "egress.response",
+        "egress.failed",
+        "approval.requested",
+        "approval.granted",
+        "approval.denied",
+        "approval.expired",
+        "mcp.sync.started",
+        "mcp.sync.record",
+        "mcp.sync.quarantined",
+        "mcp.sync.completed"
+      ]
+    },
+    "payload": {"type": "object"},
+    "producer": {"type": "string"},
+    "event_id": {"type": "string"},
+    "timestamp_ns": {"type": "integer", "minimum": 0},
+    "schema_version": {"type": "string"},
+    "previous_hash": {"type": ["string", "null"]},
+    "content_hash": {"type": "string", "minLength": 64, "maxLength": 64}
+  }
+}
