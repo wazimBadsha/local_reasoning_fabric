@@ -1,15 +1,15 @@
 from __future__ import annotations
 
-import hmac
 import hashlib
+import hmac
 import json
 import re
 import threading
 import uuid
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
-from typing import Any
+from datetime import UTC, datetime
+from typing import Any, ClassVar
 from urllib.parse import urlparse
 
 
@@ -42,7 +42,7 @@ class RedactionResult:
 class Redactor:
     """Redact credentials and PII before a payload leaves the process."""
 
-    DEFAULT_PATTERNS: dict[str, re.Pattern[str]] = {
+    DEFAULT_PATTERNS: ClassVar[dict[str, re.Pattern[str]]] = {
         "api_keys": re.compile(
             r"(?i)\b(?:api[_ -]?key|apikey|access[_ -]?key|secret[_ -]?key)\b\s*[:=]\s*[^\s,;]+"
         ),
@@ -198,7 +198,7 @@ class HMACAllowlist:
         return "", value
 
     def sign(self, provider: str, endpoint: str) -> str:
-        message = f"{provider}\n{endpoint}".encode("utf-8")
+        message = f"{provider}\n{endpoint}".encode()
         return hmac.new(self.secret, message, hashlib.sha256).hexdigest()
 
     def verify(self, provider: str, endpoint: str, signature: str | None = None) -> bool:
@@ -386,7 +386,7 @@ class EgressGate:
         event_type: str,
         payload: Mapping[str, Any],
     ) -> dict[str, Any]:
-        timestamp = datetime.now(timezone.utc).isoformat()
+        timestamp = datetime.now(UTC).isoformat()
         event = {
             "schema": "event.v1",
             "schema_version": "event.v1",
@@ -480,7 +480,7 @@ class EgressGate:
                     "payload": redacted_payload,
                     "reason": routing_reason,
                 }))
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001
                 approved = False
                 approval_error = type(exc).__name__
             approval = "approved" if approved else "denied"
