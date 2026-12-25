@@ -219,6 +219,22 @@ def test_event_v1_six_egress_contract_scenarios() -> None:
         _verify_chain(emitted)
 
 
+def test_event_v1_fixture_includes_mcp_sync_events() -> None:
+    fixture_schema = json.loads(FIXTURE_SCHEMA.read_text(encoding="utf-8"))
+    required_mcp_events = {
+        "mcp.sync.started",
+        "mcp.sync.record",
+        "mcp.sync.quarantined",
+        "mcp.sync.completed",
+    }
+    fixture_enum = set(fixture_schema["properties"]["event_type"]["enum"])
+    assert required_mcp_events <= fixture_enum
+    if SIBLING_SCHEMA.exists():
+        sibling_schema = json.loads(SIBLING_SCHEMA.read_text(encoding="utf-8"))
+        assert required_mcp_events <= set(sibling_schema["properties"]["event_type"]["enum"])
+        assert fixture_schema == sibling_schema
+
+
 def test_missing_destination_and_no_approval_hook_emit_blocked_event() -> None:
     validator = _load_validator()
 
