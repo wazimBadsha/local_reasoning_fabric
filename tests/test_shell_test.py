@@ -1,4 +1,5 @@
 import pytest
+
 from tools.shell_test import build_command, validate_command
 
 

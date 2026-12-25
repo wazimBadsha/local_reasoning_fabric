@@ -1,15 +1,14 @@
 from __future__ import annotations
 
-import json
-from pathlib import Path
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 
+from memory.tool import MemoryTool
 from tools.code_sandbox import run_code
 from tools.fs_agent import Workspace
-from tools.web_search import search_web
-from tools.shell_test import run_test_command
 from tools.pdf_extract import extract_pdf
-from memory.tool import MemoryTool
+from tools.shell_test import run_test_command
+from tools.web_search import search_web
 
 
 class ToolRegistry:

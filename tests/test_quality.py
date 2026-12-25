@@ -1,5 +1,6 @@
 import pytest
-from evaluation.metrics import majority_agreement, brier_score
+
+from evaluation.metrics import brier_score, majority_agreement
 from evaluation.quality_gate import quality_gate
 
 

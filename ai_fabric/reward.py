@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import json
 
+from pydantic import ValidationError
+
 from ai_fabric.schemas import DecisionResult
 
 
@@ -14,7 +16,7 @@ def score_decision(
     available_evidence = available_evidence or []
     try:
         obj = DecisionResult.model_validate(json.loads(completion))
-    except Exception:
+    except (json.JSONDecodeError, ValidationError):
         return 0.0
 
     score = 0.0

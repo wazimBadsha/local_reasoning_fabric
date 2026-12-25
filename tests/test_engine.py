@@ -1,5 +1,5 @@
-from ai_fabric.schemas import DecisionRequest, DecisionResult
 from ai_fabric.engine import ReasoningEngine
+from ai_fabric.schemas import DecisionRequest
 
 
 class FakeClient:

@@ -34,3 +34,6 @@ training = [
 pythonpath = ["."]
 testpaths = ["tests"]
 addopts = "-q"
+
+[tool.setuptools.packages.find]
+include = ["ai_fabric*", "agent*", "memory*", "tools*", "verifiers*", "training*", "evaluation*"]

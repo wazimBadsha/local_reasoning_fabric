@@ -4,8 +4,8 @@ import argparse
 import json
 from pathlib import Path
 
-from tools.ollama_client import OllamaClient
 from ai_fabric.reward import score_decision
+from tools.ollama_client import OllamaClient
 
 
 def main() -> None:
