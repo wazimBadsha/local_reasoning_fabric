@@ -1,6 +1,7 @@
 from ai_fabric.egress import (
     EgressGate,
     EgressRequest,
+    FlightRecorderAuditEmitter,
     GlobalKillSwitch,
     HMACAllowlist,
     MinimumContextPolicy,
@@ -65,7 +66,7 @@ def test_kill_switch_blocks_before_allowlist_or_redaction():
     gate = EgressGate(
         allowlist=allowlist(),
         kill_switch=kill_switch,
-        audit_emitter=__import__("ai_fabric.egress", fromlist=["FlightRecorderAuditEmitter"]).FlightRecorderAuditEmitter(emitted.append),
+        audit_emitter=FlightRecorderAuditEmitter(emitted.append),
     )
     result = gate.route(escalation_request())
     assert not result.allowed
@@ -99,8 +100,101 @@ def test_privacy_exclusion_patterns_and_scopes():
     ))
     assert redactor.redact("work on secret-project-42").text == "work on [REDACTED]"
     unchanged = redactor.redact("jane@example.com", scope="internal-memory")
-    assert unchanged.text == "jane@example.com"
-    assert unchanged.redactions == {}
+    assert unchanged.text == "[REDACTED]"
+    assert unchanged.redactions == {"excluded_scope": 1}
+
+
+def test_egress_blocks_excluded_scope_without_leaking_scoped_pii():
+    emitted = []
+    gate = EgressGate(
+        allowlist=allowlist(),
+        redactor=Redactor(PrivacyPolicy(excluded_scopes=("private-notes",))),
+        audit_emitter=FlightRecorderAuditEmitter(emitted.append),
+    )
+    request = escalation_request(
+        task="Summarize private-notes",
+        context="Contact jane.private@example.test",
+        payload={"memo": "private-notes include SSN 123-45-6789"},
+        scope="private-notes",
+    )
+
+    result = gate.route(request)
+
+    assert not result.allowed
+    assert result.route == "blocked"
+    assert result.reason == "privacy_exclusion"
+    assert result.payload == {}
+    assert all(
+        sensitive not in repr(event)
+        for event in emitted
+        for sensitive in ("private-notes", "jane.private@example.test", "123-45-6789")
+    )
+    assert any(
+        event["schema"] == "event.v1"
+        and event["event_type"] == "egress.privacy_exclusion"
+        and event["payload"]["scope_excluded"]
+        for event in emitted
+    )
+    assert any(
+        event["schema"] == "event.v1"
+        and event["event_type"] == "egress.blocked"
+        and event["payload"]["reason"] == "privacy_exclusion"
+        for event in emitted
+    )
+
+
+def test_egress_blocks_payload_matching_privacy_exclusion_pattern():
+    emitted = []
+    gate = EgressGate(
+        allowlist=allowlist(),
+        redactor=Redactor(PrivacyPolicy(exclusion_patterns=(r"secret-project-\d+",))),
+        audit_emitter=FlightRecorderAuditEmitter(emitted.append),
+    )
+    result = gate.route(escalation_request(
+        context="Use the notes for secret-project-42",
+        payload={"nested": ["restricted-token-value"]},
+    ))
+
+    assert not result.allowed
+    assert result.route == "blocked"
+    assert result.reason == "privacy_exclusion"
+    assert result.payload == {}
+    assert all("secret-project-42" not in repr(event) for event in emitted)
+    exclusion_event = next(
+        event for event in emitted if event["event_type"] == "egress.privacy_exclusion"
+    )
+    assert exclusion_event["schema"] == "event.v1"
+    assert exclusion_event["payload"]["content_match_count"] == 1
+    assert exclusion_event["payload"]["content_match_categories"] == {
+        "privacy_exclusion_0": 1
+    }
+
+
+def test_egress_blocks_payload_that_contains_excluded_scope_name():
+    emitted = []
+    gate = EgressGate(
+        allowlist=allowlist(),
+        redactor=Redactor(PrivacyPolicy(excluded_scopes=("confidential-memory",))),
+        audit_emitter=FlightRecorderAuditEmitter(emitted.append),
+    )
+    result = gate.route(escalation_request(
+        context="Summarize confidential-memory records for contact alex@example.test"
+    ))
+
+    assert not result.allowed
+    assert result.reason == "privacy_exclusion"
+    assert result.payload == {}
+    assert all(
+        sensitive not in repr(event)
+        for event in emitted
+        for sensitive in ("confidential-memory", "alex@example.test")
+    )
+    exclusion_event = next(
+        event for event in emitted if event["event_type"] == "egress.privacy_exclusion"
+    )
+    assert exclusion_event["payload"]["content_match_categories"] == {
+        "excluded_scope_content_0": 1
+    }
 
 
 def test_minimum_context_filters_and_truncates_payload():
@@ -148,7 +242,7 @@ def test_audit_events_use_event_v1_shape_and_record_decisions():
     emitted = []
     gate = EgressGate(
         allowlist=allowlist(),
-        audit_emitter=__import__("ai_fabric.egress", fromlist=["FlightRecorderAuditEmitter"]).FlightRecorderAuditEmitter(emitted.append),
+        audit_emitter=FlightRecorderAuditEmitter(emitted.append),
     )
     gate.route(escalation_request())
     types = {event["event_type"] for event in emitted}

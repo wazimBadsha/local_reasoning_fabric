@@ -71,11 +71,23 @@ class Redactor:
             return True
         return any(pattern.search(scope) for pattern in self._exclusions)
 
+    def exclusion_match_counts(self, text: str) -> dict[str, int]:
+        counts = {
+            f"privacy_exclusion_{index}": count
+            for index, pattern in enumerate(self._exclusions)
+            if (count := sum(1 for _ in pattern.finditer(text)))
+        }
+        for index, excluded_scope in enumerate(self.privacy.excluded_scopes):
+            count = text.count(excluded_scope)
+            if count:
+                counts[f"excluded_scope_content_{index}"] = count
+        return counts
+
     def redact(self, text: str, scope: str | None = None) -> RedactionResult:
         if not isinstance(text, str):
             text = str(text)
         if self.is_excluded(scope):
-            return RedactionResult(text=text, redactions={})
+            return RedactionResult(text="[REDACTED]", redactions={"excluded_scope": 1})
 
         counts: dict[str, int] = {}
         result = text
@@ -329,6 +341,45 @@ class EgressGate:
             return tuple(self._redact_value(nested, scope, counts) for nested in value)
         return value
 
+    def _exclusion_matches(self, value: Any, matches: dict[str, int]) -> None:
+        if isinstance(value, str):
+            for category, count in self.redactor.exclusion_match_counts(value).items():
+                matches[category] = matches.get(category, 0) + count
+        elif isinstance(value, Mapping):
+            for key, nested in value.items():
+                if isinstance(key, str):
+                    self._exclusion_matches(key, matches)
+                self._exclusion_matches(nested, matches)
+        elif isinstance(value, (list, tuple)):
+            for nested in value:
+                self._exclusion_matches(nested, matches)
+
+    def _block_privacy_exclusion(
+        self,
+        request: EgressRequest,
+        *,
+        scope_excluded: bool,
+        content_matches: Mapping[str, int],
+    ) -> EgressResult:
+        summary = {
+            "scope_excluded": scope_excluded,
+            "content_match_count": sum(content_matches.values()),
+            "content_match_categories": dict(content_matches),
+        }
+        self._event(request, "egress.privacy_exclusion", summary)
+        event = self._event(
+            request,
+            "egress.blocked",
+            {"reason": "privacy_exclusion", **summary},
+        )
+        return EgressResult(
+            allowed=False,
+            route="blocked",
+            reason="privacy_exclusion",
+            approval="blocked",
+            event=event,
+        )
+
     def _event(
         self,
         request: EgressRequest,
@@ -394,6 +445,16 @@ class EgressGate:
             return EgressResult(False, "blocked", "allowlist_denied", event=event)
 
         payload = self._minimize_payload(request)
+        scope_excluded = self.redactor.is_excluded(request.scope)
+        content_matches: dict[str, int] = {}
+        self._exclusion_matches(payload, content_matches)
+        if scope_excluded or content_matches:
+            return self._block_privacy_exclusion(
+                request,
+                scope_excluded=scope_excluded,
+                content_matches=content_matches,
+            )
+
         redacted_payload: dict[str, Any] = {}
         redaction_counts: dict[str, int] = {}
         for key, value in payload.items():
