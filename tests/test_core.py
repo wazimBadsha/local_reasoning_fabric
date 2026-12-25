@@ -1,11 +1,11 @@
-import json
 import pytest
+from pydantic import ValidationError
 
-from ai_fabric.schemas import DecisionResult, DecisionRequest
 from ai_fabric.reward import score_decision
 from ai_fabric.routing import reasoning_budget
-from verifiers.policy import verify_policy
+from ai_fabric.schemas import DecisionResult
 from tools.code_sandbox import build_docker_command, validate_code
+from verifiers.policy import verify_policy
 
 
 def test_decision_schema_accepts_valid_result():
@@ -25,7 +25,7 @@ def test_decision_schema_accepts_valid_result():
 
 
 def test_decision_schema_rejects_confidence_out_of_range():
-    with pytest.raises(Exception):
+    with pytest.raises(ValidationError):
         DecisionResult.model_validate({"decision": "x", "confidence": 1.4})
 
 

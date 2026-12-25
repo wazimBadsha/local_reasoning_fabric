@@ -1,3 +1,6 @@
+import hashlib
+import json
+
 from ai_fabric.egress import (
     EgressGate,
     EgressRequest,
@@ -70,7 +73,7 @@ def test_kill_switch_blocks_before_allowlist_or_redaction():
     result = gate.route(escalation_request())
     assert not result.allowed
     assert result.reason == "kill_switch_active"
-    assert any(event["event_type"] == "egress.blocked" for event in emitted)
+    assert any(event["event_type"] == "egress.failed" for event in emitted)
 
 
 def test_pii_and_secret_redaction():
@@ -129,14 +132,14 @@ def test_egress_blocks_excluded_scope_without_leaking_scoped_pii():
         for sensitive in ("private-notes", "jane.private@example.test", "123-45-6789")
     )
     assert any(
-        event["schema"] == "event.v1"
-        and event["event_type"] == "egress.privacy_exclusion"
+        event["event_type"] == "egress.redacted"
+        and event["payload"]["fabric_event_type"] == "egress.privacy_exclusion"
         and event["payload"]["scope_excluded"]
         for event in emitted
     )
     assert any(
-        event["schema"] == "event.v1"
-        and event["event_type"] == "egress.blocked"
+        event["event_type"] == "egress.failed"
+        and event["payload"]["fabric_event_type"] == "egress.blocked"
         and event["payload"]["reason"] == "privacy_exclusion"
         for event in emitted
     )
@@ -160,9 +163,11 @@ def test_egress_blocks_payload_matching_privacy_exclusion_pattern():
     assert result.payload == {}
     assert all("secret-project-42" not in repr(event) for event in emitted)
     exclusion_event = next(
-        event for event in emitted if event["event_type"] == "egress.privacy_exclusion"
+        event
+        for event in emitted
+        if event["payload"]["fabric_event_type"] == "egress.privacy_exclusion"
     )
-    assert exclusion_event["schema"] == "event.v1"
+    assert exclusion_event["event_type"] == "egress.redacted"
     assert exclusion_event["payload"]["content_match_count"] == 1
     assert exclusion_event["payload"]["content_match_categories"] == {
         "privacy_exclusion_0": 1
@@ -189,7 +194,9 @@ def test_egress_blocks_payload_that_contains_excluded_scope_name():
         for sensitive in ("confidential-memory", "alex@example.test")
     )
     exclusion_event = next(
-        event for event in emitted if event["event_type"] == "egress.privacy_exclusion"
+        event
+        for event in emitted
+        if event["payload"]["fabric_event_type"] == "egress.privacy_exclusion"
     )
     assert exclusion_event["payload"]["content_match_categories"] == {
         "excluded_scope_content_0": 1
@@ -244,9 +251,57 @@ def test_audit_events_use_event_v1_shape_and_record_decisions():
         audit_emitter=FlightRecorderAuditEmitter(emitted.append),
     )
     gate.route(escalation_request())
-    types = {event["event_type"] for event in emitted}
-    assert "routing.decision" in types
-    assert "egress.allowlist_check" in types
-    assert "egress.redaction" in types
-    assert "egress.allowed" in types
-    assert all(event["schema"] == "event.v1" for event in emitted)
+    assert [event["sequence"] for event in emitted] == list(range(1, len(emitted) + 1))
+    assert [event["event_type"] for event in emitted] == [
+        "policy.decision",
+        "policy.decision",
+        "egress.redacted",
+        "egress.response",
+    ]
+    assert [event["payload"]["fabric_event_type"] for event in emitted] == [
+        "routing.decision",
+        "egress.allowlist_check",
+        "egress.redaction",
+        "egress.allowed",
+    ]
+    previous_hash = None
+    for event in emitted:
+        assert event["producer"] == "local_reasoning_fabric"
+        assert event["schema_version"] == "aibpe.event.v1"
+        assert event["previous_hash"] == previous_hash
+        assert len(event["content_hash"]) == 64
+        hash_body = {
+            key: event[key]
+            for key in (
+                "run_id",
+                "sequence",
+                "event_type",
+                "payload",
+                "producer",
+                "schema_version",
+                "previous_hash",
+            )
+        }
+        expected_hash = hashlib.sha256(
+            json.dumps(
+                hash_body,
+                sort_keys=True,
+                separators=(",", ":"),
+                ensure_ascii=False,
+            ).encode("utf-8")
+        ).hexdigest()
+        assert event["content_hash"] == expected_hash
+        previous_hash = event["content_hash"]
+
+
+def test_audit_sequence_continues_for_repeated_events_in_the_same_run():
+    emitted = []
+    gate = EgressGate(
+        allowlist=allowlist(),
+        audit_emitter=FlightRecorderAuditEmitter(emitted.append),
+    )
+    gate.route(EgressRequest(run_id="shared-run", task="first"))
+    gate.route(EgressRequest(run_id="shared-run", task="second"))
+
+    assert [event["sequence"] for event in emitted] == [1, 2]
+    assert emitted[1]["previous_hash"] == emitted[0]["content_hash"]

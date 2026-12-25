@@ -2,8 +2,6 @@ from __future__ import annotations
 
 import re
 import subprocess
-import tempfile
-from pathlib import Path
 
 BLOCKED_PATTERNS = [
     r"\bos\.system\s*\(",

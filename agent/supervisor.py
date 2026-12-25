@@ -4,10 +4,8 @@ import json
 import uuid
 from typing import Any
 
-from ai_fabric.schemas import AgentTrace
 from tools.ollama_client import OllamaClient
 from tools.registry import ToolRegistry
-
 
 SUPERVISOR_SYSTEM = """You are the supervisor of a local enterprise research/coding/decision agent.
 

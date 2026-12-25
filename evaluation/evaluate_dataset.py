@@ -4,8 +4,11 @@ import argparse
 import json
 from pathlib import Path
 
-from tools.ollama_client import OllamaClient
+import httpx
+from pydantic import ValidationError
+
 from ai_fabric.schemas import WorkProduct
+from tools.ollama_client import OllamaClient
 
 
 def main() -> None:
@@ -38,7 +41,13 @@ def main() -> None:
             WorkProduct.model_validate_json(response["message"]["content"])
             valid += 1
             rows.append({"valid": True})
-        except Exception as exc:
+        except (
+            httpx.HTTPError,
+            json.JSONDecodeError,
+            KeyError,
+            TypeError,
+            ValidationError,
+        ) as exc:
             rows.append({"valid": False, "error": str(exc)})
     result = {"total": total, "schema_pass": valid / total if total else 0, "rows": rows}
     out = Path(args.output)

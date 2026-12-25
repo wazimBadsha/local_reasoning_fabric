@@ -10,7 +10,6 @@ from tools.ollama_client import OllamaClient
 from verifiers.evidence import verify_evidence
 from verifiers.policy import verify_policy
 
-
 SYSTEM_PROMPT = """You are a local enterprise reasoning agent.
 
 Your job is to solve difficult tasks using evidence, tools, verification and structured planning.

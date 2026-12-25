@@ -6,7 +6,7 @@ import json
 def _parse(completion: str):
     try:
         return json.loads(completion)
-    except Exception:
+    except json.JSONDecodeError:
         return None
 
 

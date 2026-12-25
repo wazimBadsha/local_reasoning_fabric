@@ -5,10 +5,10 @@ import hmac
 import json
 import re
 import threading
+import time
 import uuid
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
 from typing import Any, ClassVar
 from urllib.parse import urlparse
 
@@ -286,6 +286,9 @@ class EgressGate:
         self.kill_switch = kill_switch or GlobalKillSwitch()
         self.approval_hook = approval_hook
         self.audit_emitter = audit_emitter or FlightRecorderAuditEmitter()
+        self._event_lock = threading.RLock()
+        self._event_sequences: dict[str, int] = {}
+        self._event_hashes: dict[str, str] = {}
 
     def should_escalate(self, request: EgressRequest) -> tuple[bool, str]:
         if self.routing_policy.local_only:
@@ -386,24 +389,58 @@ class EgressGate:
         event_type: str,
         payload: Mapping[str, Any],
     ) -> dict[str, Any]:
-        timestamp = datetime.now(UTC).isoformat()
-        event = {
-            "schema": "event.v1",
-            "schema_version": "event.v1",
-            "event_id": str(uuid.uuid4()),
-            "event_type": event_type,
-            "type": event_type,
-            "timestamp": timestamp,
-            "ts": timestamp,
-            "run_id": request.run_id,
-            "trace_id": request.run_id,
-            "source": "local_reasoning_fabric",
-            "severity": "info",
-            "payload": dict(payload),
-            "data": dict(payload),
+        mapped_types = {
+            "routing.decision": "policy.decision",
+            "egress.allowlist_check": "policy.decision",
+            "egress.privacy_exclusion": "egress.redacted",
+            "egress.blocked": "egress.failed",
+            "egress.redaction": "egress.redacted",
+            "egress.approval": (
+                "approval.granted"
+                if payload.get("outcome") == "approved"
+                else "approval.denied"
+            ),
+            "egress.allowed": "egress.response",
         }
-        emitted = self.audit_emitter.emit(event)
-        return dict(emitted) if emitted is not None else event
+        recorder_type = mapped_types[event_type]
+        event_payload = {**payload, "fabric_event_type": event_type}
+
+        with self._event_lock:
+            sequence = self._event_sequences.get(request.run_id, 0) + 1
+            previous_hash = self._event_hashes.get(request.run_id)
+            event = {
+                "run_id": request.run_id,
+                "sequence": sequence,
+                "event_type": recorder_type,
+                "payload": event_payload,
+                "producer": "local_reasoning_fabric",
+                "event_id": str(uuid.uuid4()),
+                "timestamp_ns": time.time_ns(),
+                "schema_version": "aibpe.event.v1",
+                "previous_hash": previous_hash,
+            }
+            hash_body = {
+                "run_id": event["run_id"],
+                "sequence": event["sequence"],
+                "event_type": event["event_type"],
+                "payload": event["payload"],
+                "producer": event["producer"],
+                "schema_version": event["schema_version"],
+                "previous_hash": event["previous_hash"],
+            }
+            content_hash = hashlib.sha256(
+                json.dumps(
+                    hash_body,
+                    sort_keys=True,
+                    separators=(",", ":"),
+                    ensure_ascii=False,
+                ).encode("utf-8")
+            ).hexdigest()
+            event["content_hash"] = content_hash
+            emitted = self.audit_emitter.emit(dict(event))
+            self._event_sequences[request.run_id] = sequence
+            self._event_hashes[request.run_id] = content_hash
+            return dict(emitted) if emitted is not None else event
 
     def route(self, request: EgressRequest) -> EgressResult:
         escalate, routing_reason = self.should_escalate(request)
